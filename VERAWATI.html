@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Portal Cerita Inspiratif</title>
+<style>
+:root{--bg:#f0f4f8;--card:#fff;--accent:#0ea5a4;--accent-2:#f97316;--muted:#6b7280;--radius:16px;}
+[data-theme="dark"]{--bg:#0f1724;--card:#1e293b;--accent:#4fd1c5;--accent-2:#fb923c;--muted:#9ca3af;color:#e6eef3;}
+*{box-sizing:border-box;margin:0;padding:0;font-family:'Poppins',sans-serif;}
+body{background:var(--bg);padding:24px;min-height:100vh;color:#0f1724;}
+header{position:sticky;top:0;display:flex;justify-content:space-between;align-items:center;padding:12px 24px;background:var(--card);border-radius:var(--radius);box-shadow:0 4px 12px rgba(0,0,0,0.1);margin-bottom:24px;z-index:10;}
+header h1{font-size:1.5rem;}
+header button{padding:6px 12px;border-radius:8px;border:0;background:var(--accent);color:#fff;cursor:pointer;}
+section.card{background:var(--card);padding:16px;border-radius:var(--radius);margin-bottom:24px;box-shadow:0 4px 12px rgba(0,0,0,0.1);}
+input,textarea{width:100%;padding:10px;margin-bottom:10px;border-radius:8px;border:1px solid #ccc;background:transparent;}
+textarea{min-height:80px;resize:vertical;}
+button.btn{padding:10px 14px;border-radius:12px;border:0;background:linear-gradient(90deg,var(--accent),var(--accent-2));color:#fff;cursor:pointer;transition:0.2s;}
+button.btn:hover{opacity:0.9;}
+.stories{display:flex;flex-direction:column;gap:20px;}
+.story{border-radius:20px;overflow:hidden;background:var(--card);box-shadow:0 6px 18px rgba(0,0,0,0.08);transition:transform 0.2s;}
+.story:hover{transform:scale(1.02);}
+.story img{width:100%;object-fit:cover;height:180px;}
+.story-content{padding:16px;}
+.story h3{margin-bottom:8px;font-size:1.2rem;}
+.story p{margin-bottom:8px;color:var(--muted);}
+.story .meta{font-size:0.85rem;color:var(--muted);margin-bottom:8px;}
+.story .likes{display:inline-flex;align-items:center;gap:6px;font-weight:600;cursor:pointer;transition:0.2s;}
+.story .likes:hover{color:var(--accent);}
+footer{text-align:center;color:var(--muted);margin-top:40px;font-size:0.85rem;}
+input#q{padding:8px;border-radius:8px;border:1px solid #ccc;margin-bottom:16px;}
+</style>
+</head>
+<body data-theme="light">
+<header>
+  <h1>Portal Cerita Inspiratif</h1>
+  <button id="toggleTheme">Dark</button>
+</header>
+
+<section class="card">
+  <h3>Bagikan Cerita</h3>
+  <input id="username" type="text" placeholder="Nama Anda">
+  <input id="title" type="text" placeholder="Judul Cerita">
+  <textarea id="content" placeholder="Tulis kisah Anda..."></textarea>
+  <input id="mediaFile" type="file" accept="image/*">
+  <button class="btn" id="postBtn">Posting Cerita</button>
+</section>
+
+<section class="card">
+  <input id="q" type="text" placeholder="Cari judul atau isi...">
+  <div class="stories" id="storiesList"></div>
+</section>
+
+<footer>
+  © 2025 Portal Cerita Inspiratif — Prototype
+</footer>
+
+<script>
+const STORAGE_KEY='stories_demo2';
+const storiesList=document.getElementById('storiesList');
+
+function loadData(){return JSON.parse(localStorage.getItem(STORAGE_KEY)||'[]');}
+function saveData(arr){localStorage.setItem(STORAGE_KEY,JSON.stringify(arr));}
+function uid(){return 'id'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);}
+function timeNow(){return new Date().toISOString();}
+
+function render(){
+  const q=document.getElementById('q').value.toLowerCase();
+  let stories=loadData().slice().sort((a,b)=>new Date(b.created)-new Date(a.created));
+  if(q) stories=stories.filter(s=> (s.title+s.content+s.username).toLowerCase().includes(q));
+  storiesList.innerHTML='';
+  stories.forEach(s=>{
+    const div=document.createElement('div'); div.className='story';
+    if(s.media) div.innerHTML=`<img src="${s.media}" alt="media">`;
+    const contentDiv=document.createElement('div'); contentDiv.className='story-content';
+    contentDiv.innerHTML=`<div class="meta">Oleh ${s.username}</div><h3>${s.title}</h3><p>${s.content}</p><div class="likes">❤ ${s.likes||0}</div>`;
+    contentDiv.querySelector('.likes').onclick=()=>{
+      s.likes=(s.likes||0)+1;
+      saveData(loadData().map(x=>x.id===s.id?s:x));
+      render();
+    };
+    div.appendChild(contentDiv);
+    storiesList.appendChild(div);
+  });
+}
+
+document.getElementById('postBtn').onclick=()=>{
+  const username=document.getElementById('username').value.trim()||'Anon';
+  const title=document.getElementById('title').value.trim()||'Tanpa Judul';
+  const content=document.getElementById('content').value.trim();
+  const fileInput=document.getElementById('mediaFile');
+
+  if(!content)return alert('Tulis ceritanya dulu.');
+
+  if(fileInput.files.length>0){
+    const file=fileInput.files[0];
+    const reader=new FileReader();
+    reader.onload=function(e){
+      saveStory(e.target.result);
+    };
+    reader.readAsDataURL(file);
+  } else saveStory('');
+
+  function saveStory(mediaData){
+    const arr=loadData();
+    arr.push({id:uid(),username,title,content,media:mediaData,likes:0,created:timeNow()});
+    saveData(arr);
+    document.getElementById('title').value='';
+    document.getElementById('content').value='';
+    fileInput.value='';
+    render();
+  }
+};
+
+document.getElementById('q').oninput=render;
+
+document.getElementById('toggleTheme').onclick=()=>{
+  const b=document.body;
+  const cur=b.getAttribute('data-theme')||'light';
+  const next=cur==='light'?'dark':'light';
+  b.setAttribute('data-theme',next);
+  document.getElementById('toggleTheme').textContent=next==='light'?'Dark':'Light';
+};
+
+// seed demo
+if(!localStorage.getItem(STORAGE_KEY)){
+  saveData([
+    {id:uid(),username:'Nita',title:'Sederhana tapi Bermakna',content:'Membantu ibu di pasar membawa belanjaan.',media:'https://source.unsplash.com/600x300/?help',likes:4,created:timeNow()},
+    {id:uid(),username:'Rian',title:'Gotong Royong Bersihkan Pantai',content:'Komunitas membersihkan pantai.',media:'https://source.unsplash.com/600x300/?beach',likes:12,created:timeNow()},
+  ]);
+}
+
+render();
+</script>
+</body>
+</html>
